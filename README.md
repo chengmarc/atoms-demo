@@ -6,6 +6,8 @@
 
 **在线体验：https://atelier.chengmarc.com**，无需注册。首页的 6 个示例作品是团队预先生成的，点开立即可用，不消耗生成额度；自己输入需求，大约 60–90 秒得到第一个版本。
 
+实现思路、关键取舍、完成程度与后续计划见 [说明文档](docs/WRITEUP.md)。
+
 | Mila 并行拍图（约 10 秒） | 完成：预览 + Quinn 检查通过 |
 |---|---|
 | ![Mila 正在拍图](docs/screenshots/painting.png) | ![完成的作品](docs/screenshots/workspace.png) |
