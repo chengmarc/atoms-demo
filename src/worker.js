@@ -146,7 +146,9 @@ async function route(request, env, ctx, url) {
       headers: {
         'content-type': 'text/html; charset=utf-8',
         'content-security-policy': APP_SANDBOX,
-        'cache-control': 'no-store',
+        // no-transform keeps Cloudflare from injecting its analytics beacon,
+        // which fails CORS from the sandbox and pollutes the app's console.
+        'cache-control': 'no-store, no-transform',
       },
     });
   }

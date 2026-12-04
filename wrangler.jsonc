@@ -8,6 +8,7 @@
   // GCP region so every Gemini call leaves from a supported location.
   "placement": { "region": "gcp:us-central1" },
   "workers_dev": true,
+  "routes": [{ "pattern": "atelier.chengmarc.com", "custom_domain": true }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -15,7 +16,7 @@
     "run_worker_first": ["/api/*", "/raw/*", "/p/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "atelier", "database_id": "1a7c212a-d89e-4850-9054-96ffc14646be" }
+    { "binding": "DB", "database_name": "atelier", "database_id": "31c75b44-1834-4aca-b33f-c03d5072117a" }
   ],
   "observability": { "enabled": true }
 }
