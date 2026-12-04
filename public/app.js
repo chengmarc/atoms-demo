@@ -5,6 +5,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 import { AGENTS, mascot } from './mascots.js';
 import { mountHome } from './home.js';
+import { startMotion } from './motion.js';
 
 // Quick prompts: brand sites, because they are cheap for the model to get
 // right in one pass and look like real products when they land.
@@ -650,3 +651,4 @@ $('#copyShare').onclick = async () => {
 };
 
 render();
+startMotion();
