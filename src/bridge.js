@@ -39,7 +39,9 @@ addEventListener("pagehide",flush);
 addEventListener("error",function(e){report({type:"error",message:String(e.message||e.error||"Script error"),line:e.lineno||0})});
 addEventListener("unhandledrejection",function(e){var r=e.reason;report({type:"error",message:"Unhandled promise rejection: "+String(r&&r.message||r)})});
 var ce=console.error;console.error=function(){try{report({type:"console-error",message:[].map.call(arguments,function(a){return a&&a.stack?a.message:typeof a==="object"?JSON.stringify(a):String(a)}).join(" ")})}catch(e){}return ce.apply(console,arguments)};
-addEventListener("load",function(){report({type:"loaded"})});
+addEventListener("load",function(){report({type:"loaded"});
+ setTimeout(function(){var b=document.body,t=b?b.innerText.trim().length:0,h=b?b.scrollHeight:0,img=document.images.length;
+  if(t<20&&img===0)report({type:"error",message:"Page renders blank: no visible text or images after load"});},1500);});
 })();</script>`;
 }
 

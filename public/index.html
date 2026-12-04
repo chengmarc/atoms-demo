@@ -3,54 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atelier · 用一句话做出能用的应用</title>
-<meta name="description" content="描述你想要的应用，AI 团队（规划、工程、测试）为你写出来，立即运行、数据云端保存、一键分享。">
+<title>Atelier · 你的 AI 工作室</title>
+<meta name="description" content="一句话描述，AI 团队为你规划、绘图、编码、测试，产出可直接上线的网站与应用。">
+<meta name="theme-color" content="#0b0b10">
 <link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="/" data-link>
-    <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6d5efc"/><path d="M9 22 16 9l7 13M12 17.5h8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><path d="M9 22 16 9l7 13M12 17.5h8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span>Atelier</span>
   </a>
+  <nav class="nav" id="nav">
+    <a href="/#gallery" data-scroll="gallery">作品</a>
+    <a href="/#team" data-scroll="team">团队</a>
+    <a href="https://github.com/chengmarc/atoms-demo" target="_blank" rel="noopener">GitHub</a>
+  </nav>
   <div class="crumb" id="crumb"></div>
   <div class="spacer"></div>
-  <a class="ghost small" href="https://github.com/chengmarc/atoms-demo" target="_blank" rel="noopener">GitHub</a>
+  <a class="pill-btn" href="/" data-link id="myApps">我的项目</a>
 </header>
 
 <!-- Home -->
 <main id="home" class="view" hidden>
   <section class="hero">
-    <h1>把想法说出来，<br><span class="accent">应用</span>就做好了</h1>
-    <p class="sub">规划师 Nova 拆需求，工程师 Rex 写代码，测试 Quinn 跑起来查错。生成的应用立即可用，数据云端保存，一键分享。</p>
+    <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+    <div class="hero-team" id="heroTeam"></div>
+    <h1>一句话，<br><span class="grad">做出能上线的产品</span></h1>
+    <p class="sub">Nova 定方向，Mila 拍图，Rex 写代码，Quinn 跑起来查错。几十秒后，你得到一个带真实图片、能交互、数据云端保存的网站。</p>
     <form id="startForm" class="composer big">
-      <textarea id="startInput" rows="3" placeholder="例如：一个记录每日喝水量的小应用，有目标进度环和最近 7 天柱状图" required></textarea>
+      <textarea id="startInput" rows="3" placeholder="例如：一家做手冲咖啡的独立品牌官网，有产地故事、可筛选的菜单和购物袋" required></textarea>
       <div class="composer-bar">
-        <span class="hint">Enter 发送 · Shift+Enter 换行</span>
-        <button class="primary" type="submit">开始构建 <span aria-hidden="true">→</span></button>
+        <div class="chips" id="chips"></div>
+        <button class="go" type="submit">开始 <span aria-hidden="true">→</span></button>
       </div>
     </form>
-    <div class="chips" id="chips"></div>
   </section>
-  <section class="projects">
-    <div class="section-head"><h2>我的应用</h2><span class="muted" id="projCount"></span></div>
+
+  <section class="block" id="gallery">
+    <div class="block-head">
+      <h2>Atelier 能做什么？</h2>
+      <p>这些都是团队一次生成的真实作品。点开即用，一键 Remix 到你的工作台接着改，不用等。</p>
+    </div>
+    <div class="gallery" id="showcase"></div>
+  </section>
+
+  <section class="block" id="team">
+    <div class="block-head split">
+      <h2>你的 AI 团队，<br>各司其职</h2>
+      <p>每一轮对话都是一次小型协作：规划 → 绘图 → 编码 → 运行检查。出错时 Quinn 会把报错交回 Rex 自动修复。</p>
+    </div>
+    <div class="team" id="teamCards"></div>
+  </section>
+
+  <section class="block" id="mine">
+    <div class="block-head"><h2>我的项目</h2><p class="muted" id="projCount"></p></div>
     <div class="grid" id="projectGrid"></div>
   </section>
+  <footer class="foot">Atelier · Atoms 笔试 Demo · Gemini + Cloudflare Workers AI · <a href="https://github.com/chengmarc/atoms-demo" target="_blank" rel="noopener">源代码</a></footer>
 </main>
 
 <!-- Workspace -->
 <main id="workspace" class="view" hidden>
   <aside class="chat">
     <div class="steps" id="steps" hidden>
-      <span data-step="plan">规划</span><i></i><span data-step="build">编码</span><i></i><span data-step="check">检查</span>
+      <span data-step="plan">规划</span><i></i><span data-step="paint">绘图</span><i></i><span data-step="build">编码</span><i></i><span data-step="check">检查</span>
     </div>
     <div class="messages" id="messages"></div>
     <form id="chatForm" class="composer">
       <textarea id="chatInput" rows="2" placeholder="描述要修改的地方，或问个问题…"></textarea>
       <div class="composer-bar">
-        <label class="toggle" title="新版本运行出错时，自动交给工程师修复一次"><input type="checkbox" id="autoFix" checked> 自动修复</label>
-        <button class="primary" type="submit" id="sendBtn">发送</button>
+        <label class="toggle" title="新版本运行出错时，自动交给 Rex 修复一次"><input type="checkbox" id="autoFix" checked><span class="sw"></span> 自动修复</label>
+        <button class="go small" type="submit" id="sendBtn">发送</button>
       </div>
     </form>
   </aside>
@@ -67,20 +92,20 @@
         <button data-w="100%" class="on" title="桌面"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button><button data-w="768px" title="平板"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg></button><button data-w="390px" title="手机"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
       </div>
       <select id="versionSelect" title="版本"></select>
-      <button class="ghost small" id="reloadBtn" title="重新运行">↻</button>
-      <button class="primary small" id="shareBtn">分享</button>
+      <button class="icon" id="reloadBtn" title="重新运行">↻</button>
+      <button class="go small" id="shareBtn">分享</button>
     </div>
     <div class="panes">
       <div class="pane on" data-pane="preview">
         <div class="frame-wrap" id="frameWrap">
           <iframe id="frame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads" title="应用预览"></iframe>
-          <div class="empty-stage" id="emptyStage"><div class="pulse"></div><p>应用会在这里出现</p></div>
+          <div class="empty-stage" id="emptyStage"><div class="orbit" id="orbit"></div><p id="emptyText">作品会出现在这里</p></div>
         </div>
         <div class="qa-bar" id="qaBar" hidden></div>
       </div>
       <div class="pane" data-pane="code"><pre class="code" id="code"></pre></div>
       <div class="pane" data-pane="data">
-        <div class="data-head"><div><b>应用数据</b><p class="muted">生成的应用通过 localStorage 写入的数据，自动同步到云端（Cloudflare D1），刷新、换设备、分享链接都能看到。</p></div><div><button class="ghost small" id="dataRefresh">刷新</button> <button class="ghost small danger" id="dataClear">清空</button></div></div>
+        <div class="data-head"><div><b>应用数据</b><p class="muted">生成的应用通过 localStorage 写入的数据，自动同步到云端（Cloudflare D1）。刷新、换设备、打开分享链接都能看到。</p></div><div class="row"><button class="ghost" id="dataRefresh">刷新</button><button class="ghost danger" id="dataClear">清空</button></div></div>
         <div id="dataList" class="data-list"></div>
       </div>
       <div class="pane" data-pane="versions"><div id="versionList" class="version-list"></div></div>
@@ -91,10 +116,10 @@
 <div class="toast" id="toast" hidden></div>
 <dialog id="shareDialog">
   <form method="dialog">
-    <h3>分享这个应用</h3>
-    <p class="muted">任何人打开链接都能直接使用（无需注册），并可一键 Remix 到自己的工作台。数据与你的预览共用。</p>
-    <div class="copy-row"><input id="shareUrl" readonly><button type="button" class="primary small" id="copyShare">复制</button></div>
-    <div class="dialog-actions"><a id="openShare" class="ghost small" target="_blank">在新标签打开</a><button class="ghost small">关闭</button></div>
+    <h3>分享这个作品</h3>
+    <p class="muted">任何人打开链接都能直接使用，无需注册，也可以一键 Remix 到自己的工作台。</p>
+    <div class="copy-row"><input id="shareUrl" readonly><button type="button" class="go small" id="copyShare">复制</button></div>
+    <div class="dialog-actions"><a id="openShare" class="ghost" target="_blank">在新标签打开</a><button class="ghost">关闭</button></div>
   </form>
 </dialog>
 <script type="module" src="/app.js"></script>

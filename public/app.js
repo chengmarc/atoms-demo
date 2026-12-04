@@ -3,19 +3,15 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-const AGENTS = {
-  planner: { name: 'Nova', role: '产品规划', color: '#6d5efc', icon: 'N' },
-  engineer: { name: 'Rex', role: '工程师', color: '#f2793b', icon: 'R' },
-  qa: { name: 'Quinn', role: '测试', color: '#18a058', icon: 'Q' },
-};
+import { AGENTS, mascot } from './mascots.js';
 
+// Quick prompts: brand sites, because they are cheap for the model to get
+// right in one pass and look like real products when they land.
 const EXAMPLES = [
-  ['💧 喝水记录', '一个记录每日喝水量的小应用：可设置每日目标，有进度环、快捷加水按钮（150/250/500ml）和最近 7 天柱状图'],
-  ['📋 看板待办', '看板式任务管理：待办/进行中/已完成三列，可拖拽卡片，支持标签颜色、截止日期和搜索'],
-  ['💰 记账本', '个人记账本：记录收入和支出，按分类统计，有本月饼图和每日支出趋势，支持按月份切换'],
-  ['🍅 番茄钟', '番茄钟计时器：25/5 分钟循环，可关联任务，统计今天和本周完成的番茄数'],
-  ['🗳 午餐投票', '团队午餐投票：可以添加餐厅选项，每人投一票，实时显示票数排行和比例条'],
-  ['📚 读书清单', '读书清单：记录想读/在读/读完的书，可打星评分、写笔记，按状态筛选，显示年度阅读进度'],
+  ['🍣 日料餐厅', '「鮨 · 白」高端 omakase 日料餐厅官网：主厨故事、季节套餐介绍，可选择日期、时段和人数在线订位'],
+  ['🚲 电动单车', '「Orbit」城市电动自行车品牌官网：车型配色切换（主图跟着变）、参数对比表、预约试骑表单'],
+  ['🏝 海岛民宿', '「潮汐 Tide」海岛精品民宿官网：房型展示、入住日期与人数选择、价格实时计算并提交预订'],
+  ['🎨 插画作品集', '插画师「阿北」的个人作品集：按主题筛选的作品墙、点击放大的灯箱、约稿需求表单'],
 ];
 
 // ---------- identity & api ----------
@@ -45,14 +41,19 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 function md(text) {
   const lines = esc(text).split('\n');
-  let html = '', list = false;
+  let html = '', list = false, shots = [];
+  const flushShots = () => { if (shots.length) { html += `<div class="shots">${shots.join('')}</div>`; shots = []; } };
   for (const raw of lines) {
+    const img = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(raw.trim());
+    if (img) { shots.push(`<img src="${img[2]}" alt="${img[1]}" loading="lazy">`); continue; }
+    flushShots();
     const line = raw.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
     const li = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
     if (li) { if (!list) { html += '<ul>'; list = true; } html += `<li>${li[1]}</li>`; continue; }
     if (list) { html += '</ul>'; list = false; }
     if (line.trim()) html += `<p>${line}</p>`;
   }
+  flushShots();
   return html + (list ? '</ul>' : '');
 }
 
@@ -102,7 +103,8 @@ function render() {
 async function showHome() {
   S.projectId = null;
   $('#crumb').textContent = '';
-  document.title = 'Atelier · 用一句话做出能用的应用';
+  document.title = 'Atelier · 你的 AI 工作室';
+  loadShowcase();
   const grid = $('#projectGrid');
   grid.innerHTML = '<div class="muted">加载中…</div>';
   let list = [];
@@ -126,6 +128,51 @@ $('#projectGrid').addEventListener('click', async (e) => {
   await api(`/api/projects/${id}`, { method: 'DELETE' });
   toast('已删除'); showHome();
 });
+
+// ---------- static home sections ----------
+
+const ORDER = ['planner', 'artist', 'engineer', 'qa'];
+$('#heroTeam').innerHTML = ORDER.map((a) => mascot(a, 64)).join('');
+$('#orbit').innerHTML = ORDER.map((a) => mascot(a, 46).replace('class="mascot"', `class="mascot" data-agent="${a}"`)).join('');
+$('#teamCards').innerHTML = ORDER.map((a) => {
+  const x = AGENTS[a];
+  return `<div class="agent-card"><div class="art" style="background:${x.card}">${mascot(a, 132)}</div>
+    <h3>${x.name}</h3><div class="role" style="color:${x.card}">${x.role}</div><p>${x.blurb}</p></div>`;
+}).join('');
+
+let showcaseLoaded = false;
+async function loadShowcase() {
+  if (showcaseLoaded) return;
+  const box = $('#showcase');
+  let list = [];
+  try { list = await api('/api/showcase'); } catch {}
+  if (!list.length) { box.innerHTML = '<div class="show-empty">作品集准备中</div>'; return; }
+  showcaseLoaded = true;
+  box.innerHTML = list.map((x) => `
+    <button class="show" data-remix="${x.id}">
+      <div class="show-frame"><img src="/showcase/${x.slug}.jpg" alt="${esc(x.title)}" loading="lazy"></div>
+      <h3>${esc(x.title)}</h3><p>${esc(x.blurb)}</p>
+    </button>`).join('');
+}
+
+$('#showcase').addEventListener('click', async (e) => {
+  const card = e.target.closest('[data-remix]');
+  if (!card || card.classList.contains('busy')) return;
+  card.classList.add('busy');
+  try {
+    const { id } = await api(`/api/projects/${card.dataset.remix}/remix`, { method: 'POST' });
+    navigate(`/project/${id}`);
+  } catch (err) { toast(`打开失败：${err.message}`); } finally { card.classList.remove('busy'); }
+});
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-scroll]');
+  if (!a) return;
+  e.preventDefault();
+  if (location.pathname !== '/') navigate('/');
+  setTimeout(() => document.getElementById(a.dataset.scroll)?.scrollIntoView({ behavior: 'smooth' }), 50);
+});
+$('#myApps').addEventListener('click', () => setTimeout(() => $('#mine').scrollIntoView({ behavior: 'smooth' }), 80));
 
 $('#chips').innerHTML = EXAMPLES.map(([label, prompt], i) => `<button type="button" class="chip" data-i="${i}">${label}</button>`).join('');
 $('#chips').addEventListener('click', (e) => {
@@ -193,10 +240,11 @@ function msgEl({ role, agent, content, version }) {
     el.innerHTML = `<div class="bubble">${md(content)}</div>`;
     return el;
   }
-  const a = AGENTS[agent] ?? AGENTS.planner;
-  el.className = `msg agent ${agent}`;
-  el.innerHTML = `<div class="avatar" style="background:${a.color}">${a.icon}</div>
-    <div class="body"><div class="who"><b>${a.name}</b><span>${a.role}</span></div>
+  const key = AGENTS[agent] ? agent : 'planner';
+  const a = AGENTS[key];
+  el.className = `msg agent ${key}`;
+  el.innerHTML = `<div class="avatar" style="background:${a.card}">${mascot(key, 40)}</div>
+    <div class="body"><div class="who"><b>${a.name}</b><span style="color:${a.card}">${a.role}</span></div>
     <div class="bubble">${md(content)}</div>
     ${version ? `<button class="version-pill" data-show="${version}">查看 v${version}</button>` : ''}</div>`;
   return el;
@@ -222,7 +270,10 @@ $('#messages').addEventListener('click', (e) => {
 function setSteps(active) {
   const steps = $('#steps');
   steps.hidden = !active;
-  const order = ['plan', 'build', 'check'];
+  const who = { plan: 'planner', paint: 'artist', build: 'engineer', check: 'qa' }[active];
+  $$('#orbit .mascot').forEach((m) => m.classList.toggle('active', m.dataset.agent === who));
+  $('#emptyText').textContent = active ? { plan: 'Nova 正在规划…', paint: 'Mila 正在拍图…', build: 'Rex 正在写代码…', check: 'Quinn 正在检查…' }[active] : '作品会出现在这里';
+  const order = ['plan', 'paint', 'build', 'check'];
   const idx = order.indexOf(active);
   $$('[data-step]', steps).forEach((s, i) => {
     s.className = i < idx ? 'done' : i === idx ? 'now' : '';
@@ -268,7 +319,7 @@ async function runTurn(body) {
   setRunning(true);
   $('#qaBar').hidden = true;
   setSteps(body.kind === 'fix' ? 'build' : 'plan');
-  let live = null, liveText = '', liveAgent = null, codeMsg = null, lastVersion = null, failed = false;
+  let live = null, liveText = '', liveAgent = null, codeMsg = null, artMsg = null, lastVersion = null, failed = false;
 
   const startLive = (agent) => {
     liveAgent = agent; liveText = '';
@@ -295,7 +346,11 @@ async function runTurn(body) {
         if (S.projectId !== pid) continue; // user navigated away; the server still finishes
         switch (ev.type) {
           case 'agent':
-            if (ev.agent === 'engineer') {
+            if (ev.agent === 'artist') {
+              setSteps('paint');
+              artMsg = addMessage({ role: 'agent', agent: 'artist', content: '' });
+              $('.bubble', artMsg).innerHTML = '<p>正在为这个作品拍图…</p><div class="shots"></div>';
+            } else if (ev.agent === 'engineer') {
               setSteps('build');
               S.code = ''; S.codeVersion = 0;
               codeMsg = addMessage({ role: 'agent', agent: 'engineer', content: '' });
@@ -303,10 +358,24 @@ async function runTurn(body) {
               setTab('code');
             } else startLive(ev.agent);
             break;
+          case 'briefs':
+            if (artMsg) $('.shots', artMsg).innerHTML = ev.briefs.map((b) => `<div class="slot" data-slot="${esc(b.slot)}">${esc(b.slot)}</div>`).join('');
+            scrollChat();
+            break;
+          case 'image': {
+            const slot = artMsg && $(`.slot[data-slot="${CSS.escape(ev.image.slot)}"]`, artMsg);
+            if (slot) slot.outerHTML = `<img src="${ev.image.url}" alt="${esc(ev.image.slot)}">`;
+            break;
+          }
           case 'text':
             liveText += ev.text;
             $('.bubble', live).innerHTML = md(liveText.replace(/\n?\s*ACTION:[\s\S]*$/i, '').replace(/\n?\s*ACTI?O?N?$/i, '')) || '<span class="typing"><i></i><i></i><i></i></span>';
             scrollChat();
+            break;
+          case 'restart':
+            S.code = '';
+            scheduleCode();
+            toast(ev.reason);
             break;
           case 'code':
             S.code += ev.text;
@@ -315,6 +384,7 @@ async function runTurn(body) {
             break;
           case 'message':
             if (ev.agent === 'engineer' && codeMsg) { codeMsg.replaceWith(msgEl(ev)); codeMsg = null; }
+            else if (ev.agent === 'artist' && artMsg) { artMsg.replaceWith(msgEl(ev)); artMsg = null; }
             else if (live && ev.agent === liveAgent) { live.replaceWith(msgEl(ev)); live = null; }
             scrollChat();
             break;
@@ -326,7 +396,7 @@ async function runTurn(body) {
             break;
           case 'error':
             failed = true;
-            live?.remove(); codeMsg?.remove();
+            live?.remove(); codeMsg?.remove(); artMsg?.remove();
             $('#messages').insertAdjacentHTML('beforeend', `<div class="notice error">${esc(ev.message)}</div>`);
             scrollChat();
             break;

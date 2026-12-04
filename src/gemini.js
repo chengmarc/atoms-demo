@@ -23,15 +23,7 @@ export class GeminiError extends Error {
 export async function streamText({ apiKey, models, system, contents, thinking = 'low', maxTokens = 32768, onText }) {
   let lastError;
   for (const model of models) {
-    const res = await fetch(`${API}/${model}:streamGenerateContent?alt=sse`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents,
-        generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: thinking } },
-      }),
-    });
+    const res = await request(model);
     if (!res.ok) {
       const body = await res.text();
       let message = body.slice(0, 300);
@@ -45,6 +37,37 @@ export async function streamText({ apiKey, models, system, contents, thinking = 
     return { text, model };
   }
   throw lastError ?? new GeminiError('no model available', 503);
+
+  // The first model is the one we want; when it is only throttled for a few
+  // seconds (free-tier per-minute limit), waiting beats a weaker fallback.
+  async function request(model) {
+    let res = await send(model);
+    if (res.status === 429 && model === models[0]) {
+      const body = await res.clone().text();
+      const wait = Number(/retry in ([\d.]+)s/i.exec(body)?.[1] ?? /"retryDelay":\s*"(\d+)s"/.exec(body)?.[1]);
+      if (wait && wait <= 40) {
+        await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+        res = await send(model);
+      }
+    } else if (res.status === 503 && model === models[0]) {
+      // "high demand" spikes usually pass within seconds.
+      await new Promise((r) => setTimeout(r, 4000));
+      res = await send(model);
+    }
+    return res;
+  }
+
+  function send(model) {
+    return fetch(`${API}/${model}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: thinking } },
+      }),
+    });
+  }
 }
 
 async function readSse(body, onText) {

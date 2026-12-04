@@ -1,5 +1,6 @@
-import { runPlanner, runEngineer, parsePlanner, extractHtml } from './agents.js';
+import { runPlanner, runEngineer, parsePlanner, extractHtml, ENGINEER_MODELS } from './agents.js';
 import { bridgeScript, injectBridge } from './bridge.js';
+import { parseImageBriefs, drawImage } from './artist.js';
 
 // Visitors have no accounts (the brief asks for none). Each browser makes a
 // random owner id and sends it as X-Owner; it is a capability, not a login.
@@ -49,6 +50,21 @@ async function route(request, env, ctx, url) {
   const m = request.method;
   let r;
 
+  if ((r = p.match(/^\/img\/([\w]+)(?:\.jpg)?$/)) && m === 'GET') {
+    const row = await env.DB.prepare('SELECT data FROM images WHERE id = ?').bind(r[1]).first();
+    if (!row) return new Response('Not found', { status: 404 });
+    return new Response(new Uint8Array(row.data), {
+      headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' },
+    });
+  }
+
+  if (p === '/api/showcase' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      'SELECT s.project_id AS id, s.slug, s.blurb, p.title FROM showcase s JOIN projects p ON p.id = s.project_id ORDER BY s.sort',
+    ).all();
+    return json(results, 200, { 'cache-control': 'public, max-age=300' });
+  }
+
   // Data API used by generated apps (opaque origin, hence CORS).
   if ((r = p.match(/^\/api\/kv\/([\w-]+)$/))) {
     if (m === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -82,7 +98,7 @@ async function route(request, env, ctx, url) {
       return json({ project, messages: messages.results, versions: versions.results });
     }
     if (m === 'DELETE') {
-      await env.DB.batch(['projects', 'messages', 'versions', 'kv'].map((t) =>
+      await env.DB.batch(['projects', 'messages', 'versions', 'kv', 'images'].map((t) =>
         env.DB.prepare(`DELETE FROM ${t} WHERE ${t === 'projects' ? 'id' : 'project_id'} = ?`).bind(project.id)));
       return json({ ok: true });
     }
@@ -123,15 +139,19 @@ async function route(request, env, ctx, url) {
     const id = newId();
     await env.DB.prepare('INSERT INTO projects (id, owner, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
       .bind(id, owner, `${src.title}（Remix）`, now(), now()).run();
+    // Copy the conversation so the visitor sees how the team built it.
+    await env.DB.prepare(
+      'INSERT INTO messages (project_id, role, agent, content, version, created_at) SELECT ?, role, agent, content, NULL, created_at FROM messages WHERE project_id = ? ORDER BY id',
+    ).bind(id, src.id).run();
     const n = await saveVersion(env, id, v.html, `Remix 自 ${src.title}`);
-    await addMessage(env, id, 'agent', 'planner', `这是「${src.title}」的副本（v${n}），数据从空白开始。告诉我你想怎么改。`, n);
+    await addMessage(env, id, 'agent', 'planner', `这是「${src.title}」的副本（v${n}），已放进你的工作台，数据从空白开始。想改哪里，直接告诉我。`, n);
     return json({ id });
   }
 
   if ((r = p.match(/^\/api\/projects\/([\w-]+)\/chat$/)) && m === 'POST') {
     const project = await ownedProject(env, r[1], request);
     const body = await request.json();
-    return streamTurn(env, ctx, project, body);
+    return streamTurn(env, ctx, project, body, url.origin);
   }
 
   // The generated app itself, sandboxed into an opaque origin.
@@ -225,7 +245,7 @@ async function writeKv(env, projectId, changes) {
 //   {type:'end'}
 // The turn runs under waitUntil so a closed tab doesn't lose a finished
 // version; writes to a disconnected stream are ignored.
-function streamTurn(env, ctx, project, body) {
+function streamTurn(env, ctx, project, body, origin) {
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
   const enc = new TextEncoder();
@@ -238,7 +258,7 @@ function streamTurn(env, ctx, project, body) {
 
   const work = (async () => {
     try {
-      await runTurn(env, project, body, send);
+      await runTurn(env, project, body, send, origin);
     } catch (err) {
       console.error(err);
       const msg = err.status === 429 ? 'Gemini 免费额度已达上限，请稍后再试。' : `出错了：${err.message}`;
@@ -256,7 +276,7 @@ function streamTurn(env, ctx, project, body) {
   });
 }
 
-async function runTurn(env, project, body, send) {
+async function runTurn(env, project, body, send, origin) {
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
 
@@ -296,14 +316,48 @@ async function runTurn(env, project, body, send) {
   }
   if (action === 'answer' && current) return;
 
-  await build(env, project, send, { apiKey, request: message, plan: reply, currentHtml: current, note: message.slice(0, 80) });
+  const briefs = parseImageBriefs(planned.text);
+  const images = briefs.length ? await paint(env, project, send, briefs, origin) : [];
+  await build(env, project, send, { apiKey, request: message, plan: reply, currentHtml: current, images, note: message.slice(0, 80) });
 }
 
-async function build(env, project, send, { apiKey, request, plan, currentHtml, errors, note }) {
+// Mila draws every brief in parallel. A failed image is dropped rather than
+// failing the turn: the engineer can still build a good page with fewer.
+async function paint(env, project, send, briefs, origin) {
+  send({ type: 'agent', agent: 'artist' });
+  send({ type: 'briefs', briefs });
+  const started = now();
+  const settled = await Promise.allSettled(briefs.map(async (b) => {
+    const img = await drawImage(env, project.id, b, origin);
+    send({ type: 'image', image: img });
+    return img;
+  }));
+  const images = settled.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+  settled.filter((x) => x.status === 'rejected').forEach((x) => console.error('image failed', x.reason));
+  const secs = Math.round((now() - started) / 1000);
+  const content = images.length
+    ? `画好了 ${images.length} 张图（${secs}s，Flux）：\n${images.map((i) => `![${i.slot}](${i.url})`).join('\n')}`
+    : '这次没能生成图片，Rex 会先用配色和排版完成页面。';
+  await addMessage(env, project.id, 'agent', 'artist', content);
+  send({ type: 'message', role: 'agent', agent: 'artist', content });
+  return images;
+}
+
+async function build(env, project, send, { apiKey, request, plan, currentHtml, errors, images, note }) {
   send({ type: 'agent', agent: 'engineer' });
   const started = now();
-  const out = await runEngineer({ apiKey, request, plan, currentHtml, errors, onText: (text) => send({ type: 'code', text }) });
-  const html = extractHtml(out.text);
+  // A cut-off document is retried on the next model in the chain; the
+  // browser restarts its code view on 'restart'.
+  let out, html = null, models = ENGINEER_MODELS;
+  while (!html && models.length) {
+    out = await runEngineer({ apiKey, request, plan, currentHtml, errors, images, models, onText: (text) => send({ type: 'code', text }) });
+    html = extractHtml(out.text);
+    models = models.slice(models.indexOf(out.model) + 1);
+    if (!html && models.length) {
+      console.error(`incomplete html from ${out.model} (${out.text.length} chars), retrying`);
+      send({ type: 'restart', reason: `${out.model} 输出不完整，换 ${models[0]} 重写` });
+    }
+  }
   if (!html) {
     const content = '这次生成的输出不是完整的 HTML，没有保存新版本。请换个说法再试一次。';
     await addMessage(env, project.id, 'agent', 'engineer', content);

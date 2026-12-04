@@ -13,10 +13,11 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/raw/*", "/p/*"]
+    "run_worker_first": ["/api/*", "/raw/*", "/p/*", "/img/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "atelier", "database_id": "31c75b44-1834-4aca-b33f-c03d5072117a" }
   ],
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }
