@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "atelier",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  // Gemini refuses requests from some regions (e.g. Hong Kong), which is where
+  // a Worker would run for visitors in mainland China. Pin execution to a US
+  // GCP region so every Gemini call leaves from a supported location.
+  "placement": { "region": "gcp:us-central1" },
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/raw/*", "/p/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "atelier", "database_id": "1a7c212a-d89e-4850-9054-96ffc14646be" }
+  ],
+  "observability": { "enabled": true }
+}

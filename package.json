@@ -1,0 +1,19 @@
+{
+  "name": "atelier",
+  "private": true,
+  "description": "An Atoms-style AI app builder: describe an app, a small team of agents plans and writes it, and it runs live with cloud-synced data and a share link.",
+  "license": "MIT",
+  "homepage": "https://atelier.chengmarc.com",
+  "repository": "github:chengmarc/atoms-demo",
+  "author": "chengmarc",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 migrations apply atelier --remote",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
