@@ -18,6 +18,9 @@
   <nav class="nav" id="nav">
     <a href="/#gallery" data-scroll="gallery">作品</a>
     <a href="/#team" data-scroll="team">团队</a>
+    <a href="/#stories" data-scroll="stories">故事</a>
+    <a href="/#pricing" data-scroll="pricing">定价</a>
+    <a href="/#faq" data-scroll="faq">常见问题</a>
     <a href="https://github.com/chengmarc/atoms-demo" target="_blank" rel="noopener">GitHub</a>
   </nav>
   <div class="crumb" id="crumb"></div>
@@ -55,6 +58,51 @@
       <p>每一轮对话都是一次小型协作：规划 → 绘图 → 编码 → 运行检查。出错时 Quinn 会把报错交回 Rex 自动修复。</p>
     </div>
     <div class="team" id="teamCards"></div>
+  </section>
+
+  <section class="block" id="stories">
+    <div class="block-head center">
+      <span class="tag">示例 · 演示数据</span>
+      <h2>来自世界各地的故事</h2>
+      <p>拖动地球，或点亮任意一个城市。卡片里的网站都是 Atelier 真实生成的作品；人物与故事是演示用的示例。</p>
+    </div>
+    <div class="stories">
+      <div class="globe-wrap"><canvas id="globe" aria-label="可拖动的地球"></canvas></div>
+      <div class="story-side">
+        <button class="nav-btn" id="storyPrev" aria-label="上一个">‹</button>
+        <div class="story-card" id="storyCard"></div>
+        <button class="nav-btn" id="storyNext" aria-label="下一个">›</button>
+        <div class="story-dots" id="storyDots"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block wide" id="reviews">
+    <div class="block-head center">
+      <span class="tag">示例 · 演示数据</span>
+      <h2>深受创作者喜爱</h2>
+    </div>
+    <div class="marquee" id="reviews0"></div>
+    <div class="marquee reverse" id="reviews1"></div>
+  </section>
+
+  <section class="block" id="pricing">
+    <div class="block-head center">
+      <h2>定价</h2>
+      <div class="billing"><span>月付</span><button class="switch on" id="billing" aria-label="切换年付"></button><span>年付 <em>省 30%</em></span></div>
+      <p class="muted small">示意定价，用于展示产品形态 · Demo 期间全部免费，未接入任何支付</p>
+    </div>
+    <div class="plans" id="plans"></div>
+  </section>
+
+  <section class="block narrow" id="faq">
+    <div class="block-head center"><h2>常见问题</h2></div>
+    <div class="faq" id="faqList"></div>
+  </section>
+
+  <section class="cta-band">
+    <h2>你的下一个产品，<span class="grad">从一句话开始</span></h2>
+    <button class="go" id="ctaStart">开始创作 →</button>
   </section>
 
   <section class="block" id="mine">
@@ -103,7 +151,7 @@
         </div>
         <div class="qa-bar" id="qaBar" hidden></div>
       </div>
-      <div class="pane" data-pane="code"><pre class="code" id="code"></pre></div>
+      <div class="pane" data-pane="code"><pre class="code" id="code"></pre><div class="code-actions"><button class="ghost" id="copyCode">复制代码</button><button class="ghost" id="downloadCode">下载 index.html</button></div></div>
       <div class="pane" data-pane="data">
         <div class="data-head"><div><b>应用数据</b><p class="muted">生成的应用通过 localStorage 写入的数据，自动同步到云端（Cloudflare D1）。刷新、换设备、打开分享链接都能看到。</p></div><div class="row"><button class="ghost" id="dataRefresh">刷新</button><button class="ghost danger" id="dataClear">清空</button></div></div>
         <div id="dataList" class="data-list"></div>

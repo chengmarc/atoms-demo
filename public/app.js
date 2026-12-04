@@ -4,6 +4,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 import { AGENTS, mascot } from './mascots.js';
+import { mountHome } from './home.js';
 
 // Quick prompts: brand sites, because they are cheap for the model to get
 // right in one pass and look like real products when they land.
@@ -141,6 +142,32 @@ $('#teamCards').innerHTML = ORDER.map((a) => {
 }).join('');
 
 let showcaseLoaded = false;
+const SHOWCASE = {}; // slug -> project id
+
+async function remix(id, el) {
+  el?.classList.add('busy');
+  try {
+    const res = await api(`/api/projects/${id}/remix`, { method: 'POST' });
+    navigate(`/project/${res.id}`);
+  } catch (err) { toast(`打开失败：${err.message}`); } finally { el?.classList.remove('busy'); }
+}
+
+function focusStart() {
+  scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => $('#startInput').focus({ preventScroll: true }), 400);
+}
+
+mountHome({
+  onRemix: async (slug, el) => {
+    if (!SHOWCASE[slug]) await loadShowcase();
+    if (SHOWCASE[slug]) remix(SHOWCASE[slug], el);
+  },
+  onStart: (plan) => {
+    if (plan !== 'free') toast('Demo 期间全部功能免费，直接开始就好');
+    focusStart();
+  },
+});
+$('#ctaStart').addEventListener('click', focusStart);
 async function loadShowcase() {
   if (showcaseLoaded) return;
   const box = $('#showcase');
@@ -148,6 +175,7 @@ async function loadShowcase() {
   try { list = await api('/api/showcase'); } catch {}
   if (!list.length) { box.innerHTML = '<div class="show-empty">作品集准备中</div>'; return; }
   showcaseLoaded = true;
+  list.forEach((x) => { SHOWCASE[x.slug] = x.id; });
   box.innerHTML = list.map((x) => `
     <button class="show" data-remix="${x.id}">
       <div class="show-frame"><img src="/showcase/${x.slug}.jpg" alt="${esc(x.title)}" loading="lazy"></div>
@@ -158,11 +186,7 @@ async function loadShowcase() {
 $('#showcase').addEventListener('click', async (e) => {
   const card = e.target.closest('[data-remix]');
   if (!card || card.classList.contains('busy')) return;
-  card.classList.add('busy');
-  try {
-    const { id } = await api(`/api/projects/${card.dataset.remix}/remix`, { method: 'POST' });
-    navigate(`/project/${id}`);
-  } catch (err) { toast(`打开失败：${err.message}`); } finally { card.classList.remove('busy'); }
+  remix(card.dataset.remix, card);
 });
 
 document.addEventListener('click', (e) => {
@@ -563,6 +587,16 @@ async function loadData() {
   }).join('');
 }
 $('#dataRefresh').onclick = loadData;
+$('#copyCode').onclick = async () => {
+  try { await navigator.clipboard.writeText(S.code); toast('代码已复制'); } catch { toast('复制失败，请手动选择'); }
+};
+$('#downloadCode').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([S.code], { type: 'text/html' }));
+  a.download = `${(S.project?.title || 'index').replace(/[\/:*?"<>|]/g, '')}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $('#dataClear').onclick = async (e) => {
   const b = e.currentTarget;
   if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '确认清空？'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '清空'; }, 2500); return; }

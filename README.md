@@ -15,7 +15,7 @@
 **主流程**
 - 首页输入需求，或从作品集里 Remix 一个示例，进入工作台
 - 左侧对话：Nova 先给出 3–6 条计划；判断这句话是否需要改代码，只是提问时直接回答，不浪费一次生成
-- 右侧：预览（桌面 / 平板 / 手机宽度）、代码（生成过程中逐行流式显示）、数据、版本
+- 右侧：预览（桌面 / 平板 / 手机宽度）、代码（生成过程中逐行流式显示，可复制或下载）、数据、版本
 - 继续对话修改，每次修改产生一个新版本
 
 **延展能力**
@@ -92,6 +92,8 @@ npm test
 | `src/agents.js` | Nova、Rex 的提示词、规划协议解析、HTML 提取 |
 | `src/artist.js` | Mila：图片需求解析、Flux 生成与存储 |
 | `scripts/make-showcase.mjs` | 通过真实流程生成首页示例并截图 |
+| `scripts/make-globe.mjs` | 从 Natural Earth（world-atlas）采样陆地点，生成 `public/globe-dots.js` |
+| `public/home.js`、`globe.js` | 首页的故事地球、评价、定价、常见问题；故事与评价是标注过的示例数据 |
 | `src/gemini.js` | Gemini 流式调用与模型降级 |
 | `src/bridge.js` | 注入生成应用的运行时（localStorage 同步、错误上报） |
 | `public/` | 前端，无构建步骤；`mascots.js` 是四个角色的 SVG 形象 |
